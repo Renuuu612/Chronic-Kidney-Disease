@@ -27,13 +27,14 @@ from src.evaluate import (
 from src.preprocessing import NUMERICAL_COLS, CATEGORICAL_COLS
 
 app = Flask(__name__)
+app.secret_key = os.environ.get('SECRET_KEY', 'nephroscreen-ai-clinical-secret-key-2026')
+
+
 @app.route('/robots.txt')
 def robots():
     return """User-agent: *
 Allow: /
 """, 200, {'Content-Type': 'text/plain'}
-
-app.secret_key = 'nephroscreen-ai-clinical-secret-key-2026'
 
 # Load fitted model bundle and metrics at startup
 BUNDLE = load_deployment_bundle('models/best_ckd_pipeline.pkl')
@@ -200,7 +201,8 @@ def api_predict():
             'result': result
         })
     except Exception as e:
-        return jsonify({'success': False, 'errors': [str(e)]}), 500
+        app.logger.exception("Unexpected error in /api/predict: %s", e)
+        return jsonify({'success': False, 'errors': ['An unexpected internal error occurred while processing the prediction.']}), 500
 
 
 @app.route('/api/uci-patient/<int:patient_id>')
@@ -257,6 +259,7 @@ def predict():
                     values=request.form,
                     uci_records=uci_records,
                     active_tab=prediction_mode,
+                    selected_uci_id=uci_patient_id,
                     available_models=available_models,
                     selected_model=model_choice
                 ), 400
@@ -318,7 +321,8 @@ def predict():
             )
 
         except Exception as e:
-            flash(f"Error processing clinical assessment: {str(e)}", "error")
+            app.logger.exception("Unexpected error in /predict: %s", e)
+            flash("An unexpected error occurred while processing the clinical assessment. Please verify your inputs and try again.", "error")
             return render_template(
                 'predict.html',
                 values=request.form,
@@ -326,7 +330,7 @@ def predict():
                 active_tab='new_patient',
                 available_models=available_models,
                 selected_model=best_model_name
-            )
+            ), 500
 
     # GET Request: default to New Patient Live Prediction (Option B) unless uci_id is specified
     initial_values = None
@@ -372,7 +376,7 @@ def batch():
             flash("Please choose a valid CSV file.", "error")
             return redirect(request.url)
 
-        if not file.filename.endswith('.csv'):
+        if not file.filename.lower().endswith('.csv'):
             flash("Invalid file format. Please upload a .csv spreadsheet.", "error")
             return redirect(request.url)
 
@@ -415,8 +419,12 @@ def batch():
                 msg += f" ({val_info['imputed_missing_cells']} missing cells imputed using fitted training statistics.)"
             flash(msg, "success")
 
+        except ValueError as ve:
+            flash(f"CSV validation error: {str(ve)}", "error")
+            return redirect(request.url)
         except Exception as e:
-            flash(f"Failed to process CSV: {str(e)}", "error")
+            app.logger.exception("Unexpected error in /batch: %s", e)
+            flash("Failed to process the uploaded CSV file. Please verify the file encoding and structure.", "error")
             return redirect(request.url)
 
     return render_template('batch.html', batch_summary=batch_summary, preview_rows=preview_rows)
@@ -499,5 +507,7 @@ def download_report(patient_id):
 
 
 if __name__ == '__main__':
-    print("Starting NephroScreen AI Flask Server on http://127.0.0.1:5000 ...")
-    app.run(host='127.0.0.1', port=5000, debug=False)
+    host = os.environ.get('HOST', '127.0.0.1')
+    port = int(os.environ.get('PORT', 5000))
+    print(f"Starting NephroScreen AI Flask Server on http://{host}:{port} ...")
+    app.run(host=host, port=port, debug=False)

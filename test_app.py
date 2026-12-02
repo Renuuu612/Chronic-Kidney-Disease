@@ -243,6 +243,26 @@ def run_all_tests():
     assert len(X_inf) == 1
     print("[PASS] Test Cases 7 & 8: Preprocessing parity (31 features) & zero-leakage pipeline verified.")
 
+    # 17. Additional checks: Empty CSV, case-insensitive .CSV, and live screening counter isolation
+    from app import SCREENING_STATS
+    before_count = SCREENING_STATS['total_screened']
+    resp_uci_again = client.post('/predict', data=uci_p0_payload)
+    assert resp_uci_again.status_code == 200
+    assert SCREENING_STATS['total_screened'] == before_count, "UCI sample prediction should not inflate live screening counter"
+
+    empty_csv = io.BytesIO(b"")
+    resp_empty = client.post('/batch', data={'file': (empty_csv, 'empty.csv')}, content_type='multipart/form-data', follow_redirects=True)
+    assert resp_empty.status_code == 200
+    assert b"Failed to process" in resp_empty.data or b"CSV validation error" in resp_empty.data or b"empty" in resp_empty.data.lower()
+
+    csv_upper = io.BytesIO()
+    df_sample.to_csv(csv_upper, index=False)
+    csv_upper.seek(0)
+    resp_upper = client.post('/batch', data={'file': (csv_upper, 'COHORT.CSV')}, content_type='multipart/form-data', follow_redirects=True)
+    assert resp_upper.status_code == 200
+    assert b"Batch Screening Results Summary" in resp_upper.data
+    print("[PASS] Test Case 9 (Edge Cases): Empty CSV, uppercase .CSV, and live counter isolation verified.")
+
     print("\nALL MANDATORY & INTEGRATION TESTS PASSED WITH 100% SUCCESS!\n")
 
 

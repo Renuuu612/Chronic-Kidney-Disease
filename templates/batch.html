@@ -21,7 +21,7 @@
     </div>
 
     <!-- Upload Form -->
-    <form method="POST" action="{{ url_for('batch') }}" enctype="multipart/form-data" style="margin-bottom: 1.5rem;">
+    <form method="POST" action="{{ url_for('batch') }}" enctype="multipart/form-data" id="batch_form" style="margin-bottom: 1.5rem;">
         <div style="border: 2px dashed var(--primary-border); border-radius: var(--radius-md); padding: 2rem; text-align: center; background: var(--primary-light); cursor: pointer;" onclick="document.getElementById('file_input').click();">
             <i class="fa-solid fa-cloud-arrow-up" style="font-size: 2.5rem; color: var(--primary); margin-bottom: 0.75rem;"></i>
             <h3 style="font-size: 1.1rem; color: var(--primary-dark); margin-bottom: 0.25rem;">Click to Select or Drop Patient CSV File</h3>
@@ -30,7 +30,7 @@
             </p>
             <input type="file" name="file" id="file_input" accept=".csv" style="display: none;" onchange="updateFileName(this)">
             <span id="selected_file_name" style="display: block; font-weight: 600; color: var(--primary-dark); margin-bottom: 0.75rem;">No file chosen</span>
-            <button type="submit" class="btn btn-primary" onclick="event.stopPropagation();">
+            <button type="submit" id="btn_batch_submit" class="btn btn-primary" onclick="event.stopPropagation();">
                 <i class="fa-solid fa-microchip"></i> Execute Batch Prediction Pipeline
             </button>
         </div>
@@ -135,5 +135,12 @@ function updateFileName(input) {
         document.getElementById('selected_file_name').innerText = "Selected: " + input.files[0].name;
     }
 }
+document.getElementById('batch_form').addEventListener('submit', function() {
+    const btn = document.getElementById('btn_batch_submit');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Processing CSV Cohort...';
+    }
+});
 </script>
 {% endblock %}

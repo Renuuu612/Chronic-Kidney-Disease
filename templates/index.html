@@ -108,7 +108,7 @@
 </div>
 
 <!-- Project Overview Sections -->
-<div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; margin-bottom: 2rem;">
+<div class="grid-2-1">
     <!-- Left Column: Background & Objectives -->
     <div class="card">
         <h3 style="color: var(--primary-dark); margin-bottom: 0.75rem;"><i class="fa-solid fa-book-medical"></i> Clinical Background & Objectives</h3>
@@ -215,4 +215,73 @@
         </table>
     </div>
 </div>
+
+<!-- Interactive Chart.js Model Performance Comparison + Model Limitations -->
+<div class="grid-2-1">
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title"><i class="fa-solid fa-chart-column" style="color: var(--primary);"></i> 5-Fold CV vs. Holdout Test Performance (Actual Metrics)</span>
+            <span class="badge badge-info">Holdout N = 80</span>
+        </div>
+        <div style="position: relative; height: 260px;">
+            <canvas id="dashboardModelChart"></canvas>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title"><i class="fa-solid fa-circle-info" style="color: var(--warning);"></i> Model Scope & Limitations</span>
+            <span class="badge badge-warning">Clinical Note</span>
+        </div>
+        <ul style="padding-left: 1.15rem; font-size: 0.85rem; color: var(--text-secondary); line-height: 1.65;">
+            <li><strong>Cohort Size:</strong> Trained and evaluated on the 400-patient UCI CKD dataset (320 train / 80 holdout test).</li>
+            <li><strong>Engineered Features:</strong> The 7 engineered risk indicators are model-specific features, not independently validated diagnostic biomarkers.</li>
+            <li><strong>External Validation:</strong> Additional multi-center clinical validation is required before any autonomous clinical use.</li>
+            <li><strong>Screening Support Only:</strong> Always correlate predictions with eGFR, urinalysis, and nephrologist review.</li>
+        </ul>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script id="dashboard-metrics-data" type="application/json">
+{
+    "modelNames": {{ all_metrics.keys()|list|tojson }},
+    "cvAuc": [{% for name, m in all_metrics.items() %}{{ (m.cv_auc_mean * 100)|round(2) }}{% if not loop.last %}, {% endif %}{% endfor %}],
+    "testAcc": [{% for name, m in all_metrics.items() %}{{ (m.test.accuracy * 100)|round(2) }}{% if not loop.last %}, {% endif %}{% endfor %}],
+    "testRec": [{% for name, m in all_metrics.items() %}{{ (m.test.recall * 100)|round(2) }}{% if not loop.last %}, {% endif %}{% endfor %}],
+    "testAuc": [{% for name, m in all_metrics.items() %}{{ (m.test.roc_auc * 100)|round(2) }}{% if not loop.last %}, {% endif %}{% endfor %}]
+}
+</script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const ctx = document.getElementById('dashboardModelChart');
+    const dataEl = document.getElementById('dashboard-metrics-data');
+    if (ctx && dataEl && typeof Chart !== 'undefined') {
+        const parsed = JSON.parse(dataEl.textContent);
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: parsed.modelNames,
+                datasets: [
+                    { label: '5-Fold CV ROC-AUC (%)', data: parsed.cvAuc, backgroundColor: '#94a3b8' },
+                    { label: 'Test Accuracy (%)', data: parsed.testAcc, backgroundColor: '#0284c7' },
+                    { label: 'Test Recall (%)', data: parsed.testRec, backgroundColor: '#16a34a' },
+                    { label: 'Test ROC-AUC (%)', data: parsed.testAuc, backgroundColor: '#0f766e' }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { min: 85, max: 101, ticks: { callback: v => v + '%' } }
+                },
+                plugins: {
+                    legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+                }
+            }
+        });
+    }
+});
+</script>
 {% endblock %}

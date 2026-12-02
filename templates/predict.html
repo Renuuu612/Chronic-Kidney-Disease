@@ -72,7 +72,7 @@
                 </span>
             </div>
 
-            <div style="display: grid; grid-template-columns: 3fr 1fr; gap: 1rem; align-items: center;">
+            <div class="grid-3-1">
                 <div>
                     <select name="uci_patient_id" id="uci_patient_select" class="form-control" style="font-weight: 500;" onchange="loadSelectedUciPatient(this.value)">
                         <option value="">-- Choose a Patient from the 400 UCI Records --</option>
@@ -131,7 +131,7 @@
                     <label for="custom_patient_id" style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); display: block; margin-bottom: 0.25rem;">
                         Optional Patient Identifier (e.g. Hospital MRN, Patient Name or ID):
                     </label>
-                    <input type="text" name="custom_patient_id" id="custom_patient_id" class="form-control" placeholder="e.g. PAT-2026-LIVE-001 (or leave blank for auto-generated ID)">
+                    <input type="text" name="custom_patient_id" id="custom_patient_id" class="form-control" placeholder="e.g. PAT-2026-LIVE-001 (or leave blank for auto-generated ID)" value="{{ values.custom_patient_id if values and values.custom_patient_id else '' }}">
                 </div>
                 <div style="font-size: 0.825rem; color: var(--text-secondary); margin-top: 1rem;">
                     <i class="fa-solid fa-circle-info" style="color: var(--primary);"></i> This patient will be processed independently of the original dataset.
@@ -525,5 +525,14 @@ function clearAllFields() {
     document.getElementById('pe').value = 'no';
     document.getElementById('ane').value = 'no';
 }
+
+// Show loading indicator when submitting prediction
+document.getElementById('prediction_form').addEventListener('submit', function() {
+    const btn = document.getElementById('btn_submit_prediction');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Running ML Pipeline...';
+    }
+});
 </script>
 {% endblock %}

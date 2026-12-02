@@ -65,7 +65,7 @@
     </div>
 
     <!-- Probability Risk Progress Bar & Visual Chart -->
-    <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; align-items: center; margin-bottom: 2rem;">
+    <div class="grid-2-1" style="align-items: center;">
         <div>
             <div style="display: flex; justify-content: space-between; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--text-secondary);">
                 <span>Low Risk (&lt; 40%)</span>
@@ -80,7 +80,7 @@
             </p>
         </div>
         <div style="max-height: 150px; display: flex; justify-content: center;">
-            <canvas id="riskDonutChart" width="140" height="140"></canvas>
+            <canvas id="riskDonutChart" width="140" height="140" data-ckd-prob="{{ (result.probability_ckd * 100)|round(2) }}" data-not-ckd-prob="{{ (result.probability_not_ckd * 100)|round(2) }}"></canvas>
         </div>
     </div>
 
@@ -273,8 +273,8 @@
 document.addEventListener('DOMContentLoaded', function() {
     const ctx = document.getElementById('riskDonutChart');
     if (ctx && typeof Chart !== 'undefined') {
-        const ckdProb = {{ (result.probability_ckd * 100)|round(2) }};
-        const notCkdProb = {{ (result.probability_not_ckd * 100)|round(2) }};
+        const ckdProb = parseFloat(ctx.dataset.ckdProb || '0');
+        const notCkdProb = parseFloat(ctx.dataset.notCkdProb || '0');
         new Chart(ctx, {
             type: 'doughnut',
             data: {
