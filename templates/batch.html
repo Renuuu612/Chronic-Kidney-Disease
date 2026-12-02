@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+
+{% block title %}NephroScreen AI - Batch CSV Screening{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 2rem;">
+    <div class="card-header">
+        <div>
+            <h2 class="card-title" style="font-size: 1.35rem; color: var(--primary-dark);">
+                <i class="fa-solid fa-file-csv"></i> Cohort-Scale Batch CSV Patient Screening
+            </h2>
+            <p style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.25rem;">
+                Upload a CSV spreadsheet containing clinical laboratory records. The system preprocesses each record using fitted median/mode imputation, applies the 7 engineered features, and computes individualized CKD risk probabilities.
+            </p>
+        </div>
+        <div>
+            <a href="{{ url_for('download_sample_csv') }}" class="btn btn-outline" style="font-size: 0.85rem;">
+                <i class="fa-solid fa-download"></i> Download Sample CSV
+            </a>
+        </div>
+    </div>
+
+    <!-- Upload Form -->
+    <form method="POST" action="{{ url_for('batch') }}" enctype="multipart/form-data" style="margin-bottom: 1.5rem;">
+        <div style="border: 2px dashed var(--primary-border); border-radius: var(--radius-md); padding: 2rem; text-align: center; background: var(--primary-light); cursor: pointer;" onclick="document.getElementById('file_input').click();">
+            <i class="fa-solid fa-cloud-arrow-up" style="font-size: 2.5rem; color: var(--primary); margin-bottom: 0.75rem;"></i>
+            <h3 style="font-size: 1.1rem; color: var(--primary-dark); margin-bottom: 0.25rem;">Click to Select or Drop Patient CSV File</h3>
+            <p style="font-size: 0.825rem; color: var(--text-secondary); margin-bottom: 1rem;">
+                Supported format: .csv (UCI format with columns: age, bp, sg, al, su, rbc, pc, pcc, ba, bgr, bu, sc, sod, pot, hemo, pcv, wbcc, rbcc, htn, dm, cad, appet, pe, ane)
+            </p>
+            <input type="file" name="file" id="file_input" accept=".csv" style="display: none;" onchange="updateFileName(this)">
+            <span id="selected_file_name" style="display: block; font-weight: 600; color: var(--primary-dark); margin-bottom: 0.75rem;">No file chosen</span>
+            <button type="submit" class="btn btn-primary" onclick="event.stopPropagation();">
+                <i class="fa-solid fa-microchip"></i> Execute Batch Prediction Pipeline
+            </button>
+        </div>
+    </form>
+
+    {% if batch_summary %}
+    <!-- Batch Screening Summary -->
+    <div style="margin-top: 2rem; border-top: 2px solid var(--border); padding-top: 1.5rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+            <h3 style="color: var(--primary-dark);">
+                <i class="fa-solid fa-chart-simple"></i> Batch Screening Results Summary (N={{ batch_summary.total }})
+            </h3>
+            <a href="{{ url_for('download_batch_results') }}" class="btn btn-success" style="font-size: 0.85rem;">
+                <i class="fa-solid fa-file-arrow-down"></i> Download Annotated Results CSV
+            </a>
+        </div>
+
+        <div class="dashboard-grid">
+            <div class="card" style="padding: 1rem; border-left: 4px solid var(--primary);">
+                <div class="stat-box">
+                    <div class="stat-value">{{ batch_summary.total }}</div>
+                    <div class="stat-label">Total Patients Processed</div>
+                </div>
+            </div>
+            <div class="card" style="padding: 1rem; border-left: 4px solid var(--danger);">
+                <div class="stat-box">
+                    <div class="stat-value" style="color: var(--danger);">{{ batch_summary.ckd_count }} ({{ "%.1f"|format(batch_summary.ckd_count/batch_summary.total*100) }}%)</div>
+                    <div class="stat-label">CKD Risk Positive Patients</div>
+                </div>
+            </div>
+            <div class="card" style="padding: 1rem; border-left: 4px solid var(--success);">
+                <div class="stat-box">
+                    <div class="stat-value" style="color: var(--success);">{{ batch_summary.notckd_count }} ({{ "%.1f"|format(batch_summary.notckd_count/batch_summary.total*100) }}%)</div>
+                    <div class="stat-label">Not-CKD / Low Risk Patients</div>
+                </div>
+            </div>
+            <div class="card" style="padding: 1rem; border-left: 4px solid var(--warning);">
+                <div class="stat-box">
+                    <div class="stat-value" style="color: var(--warning);">{{ batch_summary.high_risk_count }}</div>
+                    <div class="stat-label">High-Risk (&ge;75% Probability)</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Batch Results Table -->
+        <h4 style="color: var(--text-primary); margin-top: 1.5rem; margin-bottom: 0.5rem;">Patient Prediction Cohort Sample (First 50 Records)</h4>
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Age</th>
+                        <th>BP</th>
+                        <th>SC</th>
+                        <th>BU</th>
+                        <th>Hemo</th>
+                        <th>Albumin</th>
+                        <th>HTN</th>
+                        <th>DM</th>
+                        <th>Risk Index</th>
+                        <th>BUN/Cr Score</th>
+                        <th>CKD Probability</th>
+                        <th>Clinical Classification</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in preview_rows %}
+                    <tr>
+                        <td>{{ loop.index }}</td>
+                        <td>{{ row.age }}</td>
+                        <td>{{ row.bp }}</td>
+                        <td>{{ row.sc }}</td>
+                        <td>{{ row.bu }}</td>
+                        <td>{{ row.hemo }}</td>
+                        <td>{{ row.al }}</td>
+                        <td>{{ row.htn }}</td>
+                        <td>{{ row.dm }}</td>
+                        <td><strong>{{ row.Combined_Risk_Index }}</strong></td>
+                        <td>{{ "%.1f"|format(row.Kidney_Function_Score) }}</td>
+                        <td><strong>{{ row.CKD_Probability }}%</strong></td>
+                        <td>
+                            {% if row.CKD_Prediction == 'CKD' %}
+                                <span class="badge badge-danger">CKD ({{ row.Risk_Level }})</span>
+                            {% else %}
+                                <span class="badge badge-success">Not CKD</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function updateFileName(input) {
+    if (input.files && input.files[0]) {
+        document.getElementById('selected_file_name').innerText = "Selected: " + input.files[0].name;
+    }
+}
+</script>
+{% endblock %}

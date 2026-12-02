@@ -1,0 +1,529 @@
+{% extends "base.html" %}
+
+{% block title %}NephroScreen AI - Single Patient Prediction{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 2rem;">
+    <!-- Module Header -->
+    <div class="card-header" style="flex-wrap: wrap; gap: 0.75rem;">
+        <div>
+            <h2 class="card-title" style="font-size: 1.4rem; color: var(--primary-dark);">
+                <i class="fa-solid fa-stethoscope"></i> Single Patient Clinical Screening Assessment
+            </h2>
+            <p style="font-size: 0.875rem; color: var(--text-secondary); margin-top: 0.25rem;">
+                Evaluate patient risk using our trained machine learning pipeline. Choose between analyzing an existing record from the UCI benchmark cohort or performing live screening for a new patient.
+            </p>
+        </div>
+        <div>
+            <span class="badge badge-info"><i class="fa-solid fa-shield-halved"></i> Leakage-Free Inference</span>
+        </div>
+    </div>
+
+    <!-- Section: Two Clearly Separated Prediction Modes -->
+    <div style="margin-top: 1rem; margin-bottom: 0.75rem;">
+        <span style="font-size: 0.85rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px;">
+            Step 1: Choose Assessment Pathway
+        </span>
+    </div>
+
+    <div class="mode-selector-container">
+        <!-- Option A: Existing UCI Patient -->
+        <div class="mode-selector-card {% if active_tab == 'uci_patient' %}active{% endif %}" id="card_mode_uci" onclick="switchMode('uci_patient')">
+            <div class="mode-icon">
+                <i class="fa-solid fa-folder-open"></i>
+            </div>
+            <div class="mode-info">
+                <h3>Option A: Existing UCI Dataset Patient</h3>
+                <p>Select any patient from the 400-patient UCI benchmark cohort. Clinical parameters are automatically loaded into the form for review and modification.</p>
+                <div style="margin-top: 0.5rem;">
+                    <span class="badge badge-info">400 Historical Patient Records</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Option B: New Patient -->
+        <div class="mode-selector-card {% if active_tab == 'new_patient' %}active{% endif %}" id="card_mode_new" onclick="switchMode('new_patient')">
+            <div class="mode-icon">
+                <i class="fa-solid fa-user-plus"></i>
+            </div>
+            <div class="mode-info">
+                <h3>Option B: New Patient Live Prediction</h3>
+                <p>Perform live clinical screening on a completely new patient. Manually enter the 24 laboratory parameters or start from clinical baseline templates.</p>
+                <div style="margin-top: 0.5rem;">
+                    <span class="badge badge-success">Independent Live Entry</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Prediction Form -->
+    <form method="POST" action="{{ url_for('predict') }}" id="prediction_form">
+        <!-- Hidden mode input -->
+        <input type="hidden" name="prediction_mode" id="prediction_mode_input" value="{{ active_tab }}">
+
+        <!-- Option A Control Panel: UCI Patient Selector -->
+        <div id="panel_uci_controls" style="{% if active_tab != 'uci_patient' %}display: none;{% endif %} background: #f0f9ff; border: 2px solid var(--primary-border); border-radius: var(--radius-md); padding: 1.25rem 1.5rem; margin-bottom: 1.75rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; flex-wrap: wrap; gap: 0.5rem;">
+                <h4 style="font-size: 1rem; color: var(--primary-dark); font-weight: 700;">
+                    <i class="fa-solid fa-database"></i> Select Existing UCI Patient Record
+                </h4>
+                <span style="font-size: 0.8rem; color: var(--text-secondary);">
+                    Target column is <strong>never</strong> passed to the model
+                </span>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 3fr 1fr; gap: 1rem; align-items: center;">
+                <div>
+                    <select name="uci_patient_id" id="uci_patient_select" class="form-control" style="font-weight: 500;" onchange="loadSelectedUciPatient(this.value)">
+                        <option value="">-- Choose a Patient from the 400 UCI Records --</option>
+                        {% for p in uci_records %}
+                            <option value="{{ p.id }}" {% if selected_uci_id and selected_uci_id|int == p.id %}selected{% endif %}>
+                                {{ p.label }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <button type="button" class="btn btn-outline" style="width: 100%;" onclick="loadSelectedUciPatient(document.getElementById('uci_patient_select').value)">
+                        <i class="fa-solid fa-arrows-rotate"></i> Load Record
+                    </button>
+                </div>
+            </div>
+
+            <!-- Dynamic Loaded Patient Information Banner -->
+            <div id="uci_status_banner" style="margin-top: 1rem; padding: 0.75rem 1rem; background: white; border: 1px solid var(--primary-border); border-radius: var(--radius-sm); font-size: 0.875rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+                <div>
+                    <span id="uci_loaded_title" style="font-weight: 700; color: var(--primary-dark);">
+                        {% if selected_uci_id %}Patient #{{ selected_uci_id }} loaded{% else %}No patient selected yet{% endif %}
+                    </span>
+                    <span id="uci_loaded_desc" style="color: var(--text-secondary); margin-left: 0.5rem;">
+                        {% if selected_uci_id %}Values populated into the 24 fields below. You may review or modify any parameter before prediction.{% else %}Choose a record above to auto-populate all 24 parameters.{% endif %}
+                    </span>
+                </div>
+                <div>
+                    <span id="uci_ground_truth_badge" class="badge badge-info">
+                        {% if initial_diagnosis %}Original UCI Ground Truth: {{ initial_diagnosis }}{% else %}Ready for Selection{% endif %}
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Option B Control Panel: New Patient Intake -->
+        <div id="panel_new_controls" style="{% if active_tab != 'new_patient' %}display: none;{% endif %} background: #f8fafc; border: 2px solid var(--border); border-radius: var(--radius-md); padding: 1.25rem 1.5rem; margin-bottom: 1.75rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; flex-wrap: wrap; gap: 0.5rem;">
+                <h4 style="font-size: 1rem; color: var(--primary-dark); font-weight: 700;">
+                    <i class="fa-solid fa-user-pen"></i> New Patient Intake & Reference Baselines
+                </h4>
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                    <button type="button" class="btn btn-outline" style="font-size: 0.8rem; padding: 0.4rem 0.75rem;" onclick="loadSample('healthy')">
+                        <i class="fa-solid fa-heart-circle-check"></i> Fill Healthy Baseline
+                    </button>
+                    <button type="button" class="btn btn-outline" style="font-size: 0.8rem; padding: 0.4rem 0.75rem; border-color: var(--danger); color: var(--danger);" onclick="loadSample('ckd')">
+                        <i class="fa-solid fa-triangle-exclamation"></i> Fill High-Risk Baseline
+                    </button>
+                    <button type="button" class="btn btn-outline" style="font-size: 0.8rem; padding: 0.4rem 0.75rem; border-color: #64748b; color: #64748b;" onclick="clearAllFields()">
+                        <i class="fa-solid fa-eraser"></i> Clear All Fields
+                    </button>
+                </div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+                <div style="flex: 1; min-width: 240px;">
+                    <label for="custom_patient_id" style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); display: block; margin-bottom: 0.25rem;">
+                        Optional Patient Identifier (e.g. Hospital MRN, Patient Name or ID):
+                    </label>
+                    <input type="text" name="custom_patient_id" id="custom_patient_id" class="form-control" placeholder="e.g. PAT-2026-LIVE-001 (or leave blank for auto-generated ID)">
+                </div>
+                <div style="font-size: 0.825rem; color: var(--text-secondary); margin-top: 1rem;">
+                    <i class="fa-solid fa-circle-info" style="color: var(--primary);"></i> This patient will be processed independently of the original dataset.
+                </div>
+            </div>
+        </div>
+
+        <!-- ML Model Selection Bar -->
+        <div style="background: white; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 1rem 1.25rem; margin-bottom: 1.75rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+            <div>
+                <label for="model_choice" style="font-size: 0.85rem; font-weight: 700; color: var(--primary-dark); display: block; margin-bottom: 0.25rem;">
+                    <i class="fa-solid fa-sliders"></i> Machine Learning Classifier:
+                </label>
+                <span style="font-size: 0.8rem; color: var(--text-secondary);">
+                    Select which trained algorithm evaluates the patient. All models share the identical fitted StandardScaler and preprocessor.
+                </span>
+            </div>
+            <div style="min-width: 280px;">
+                <select name="model_choice" id="model_choice" class="form-control" style="font-weight: 600;">
+                    {% for m_name in available_models %}
+                        <option value="{{ m_name }}" {% if selected_model == m_name %}selected{% endif %}>
+                            {{ m_name }} {% if m_name == 'XGBoost' %}(Recommended - 100% Sensitivity){% elif m_name == 'Random Forest' %}(Ensemble - 100% Sensitivity){% else %}(Linear Regularized L2){% endif %}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+
+        <!-- 24 CLINICAL PARAMETERS FORM -->
+        <div style="margin-bottom: 1rem;">
+            <span style="font-size: 0.85rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px;">
+                Step 2: Review or Enter 24 Clinical Parameters
+            </span>
+        </div>
+
+        <!-- Section 1: Demographics & Vital Signs -->
+        <div class="form-section-title">
+            <i class="fa-solid fa-id-card-clip"></i> 1. Patient Demographics & Cardiovascular Vitals
+        </div>
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="age">Age (Years) <span style="color: var(--danger);">*</span></label>
+                <input type="number" step="any" min="1" max="120" name="age" id="age" class="form-control" placeholder="e.g. 55" required value="{{ values.age if values else '' }}">
+                <span class="form-hint">Expected: 1 to 100 yrs</span>
+            </div>
+            <div class="form-group">
+                <label for="bp">Blood Pressure (mmHg) <span style="color: var(--danger);">*</span></label>
+                <input type="number" step="any" min="40" max="250" name="bp" id="bp" class="form-control" placeholder="e.g. 80" required value="{{ values.bp if values else '' }}">
+                <span class="form-hint">Diastolic/mean resting</span>
+            </div>
+            <div class="form-group">
+                <label for="htn">Hypertension (HTN) <span style="color: var(--danger);">*</span></label>
+                <select name="htn" id="htn" class="form-control" required>
+                    <option value="no" {% if not values or values.htn == 'no' %}selected{% endif %}>No</option>
+                    <option value="yes" {% if values and values.htn == 'yes' %}selected{% endif %}>Yes</option>
+                </select>
+                <span class="form-hint">Diagnosed hypertension</span>
+            </div>
+            <div class="form-group">
+                <label for="dm">Diabetes Mellitus (DM) <span style="color: var(--danger);">*</span></label>
+                <select name="dm" id="dm" class="form-control" required>
+                    <option value="no" {% if not values or values.dm == 'no' %}selected{% endif %}>No</option>
+                    <option value="yes" {% if values and values.dm == 'yes' %}selected{% endif %}>Yes</option>
+                </select>
+                <span class="form-hint">History of diabetes</span>
+            </div>
+            <div class="form-group">
+                <label for="cad">Coronary Artery Disease (CAD) <span style="color: var(--danger);">*</span></label>
+                <select name="cad" id="cad" class="form-control" required>
+                    <option value="no" {% if not values or values.cad == 'no' %}selected{% endif %}>No</option>
+                    <option value="yes" {% if values and values.cad == 'yes' %}selected{% endif %}>Yes</option>
+                </select>
+                <span class="form-hint">Cardiovascular history</span>
+            </div>
+        </div>
+
+        <!-- Section 2: Renal Function Panel & Electrolytes -->
+        <div class="form-section-title">
+            <i class="fa-solid fa-flask"></i> 2. Renal Function Panel & Electrolytes
+        </div>
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="sc">Serum Creatinine (mg/dL) <span style="color: var(--danger);">*</span></label>
+                <input type="number" step="0.01" min="0.1" max="50" name="sc" id="sc" class="form-control" placeholder="e.g. 1.2" required value="{{ values.sc if values else '' }}">
+                <span class="form-hint">Normal: 0.6 - 1.2 mg/dL</span>
+            </div>
+            <div class="form-group">
+                <label for="bu">Blood Urea (mg/dL) <span style="color: var(--danger);">*</span></label>
+                <input type="number" step="any" min="1" max="400" name="bu" id="bu" class="form-control" placeholder="e.g. 36" required value="{{ values.bu if values else '' }}">
+                <span class="form-hint">Normal: 10 - 45 mg/dL</span>
+            </div>
+            <div class="form-group">
+                <label for="sod">Serum Sodium (mEq/L) <span style="color: var(--danger);">*</span></label>
+                <input type="number" step="any" min="50" max="200" name="sod" id="sod" class="form-control" placeholder="e.g. 138" required value="{{ values.sod if values else '' }}">
+                <span class="form-hint">Normal: 135 - 145 mEq/L</span>
+            </div>
+            <div class="form-group">
+                <label for="pot">Serum Potassium (mEq/L) <span style="color: var(--danger);">*</span></label>
+                <input type="number" step="any" min="1" max="15" name="pot" id="pot" class="form-control" placeholder="e.g. 4.4" required value="{{ values.pot if values else '' }}">
+                <span class="form-hint">Normal: 3.5 - 5.0 mEq/L</span>
+            </div>
+            <div class="form-group">
+                <label for="bgr">Blood Glucose Random (mg/dL) <span style="color: var(--danger);">*</span></label>
+                <input type="number" step="any" min="20" max="600" name="bgr" id="bgr" class="form-control" placeholder="e.g. 110" required value="{{ values.bgr if values else '' }}">
+                <span class="form-hint">Fasting/random glucose</span>
+            </div>
+        </div>
+
+        <!-- Section 3: Urinalysis Panel -->
+        <div class="form-section-title">
+            <i class="fa-solid fa-vial"></i> 3. Urinalysis Panel
+        </div>
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="sg">Specific Gravity (sg) <span style="color: var(--danger);">*</span></label>
+                <select name="sg" id="sg" class="form-control" required>
+                    <option value="1.005" {% if values and values.sg == '1.005' %}selected{% endif %}>1.005</option>
+                    <option value="1.010" {% if values and values.sg == '1.010' %}selected{% endif %}>1.010</option>
+                    <option value="1.015" {% if values and values.sg == '1.015' %}selected{% endif %}>1.015</option>
+                    <option value="1.020" {% if not values or values.sg == '1.020' %}selected{% endif %}>1.020 (Normal)</option>
+                    <option value="1.025" {% if values and values.sg == '1.025' %}selected{% endif %}>1.025</option>
+                </select>
+                <span class="form-hint">Urine density range</span>
+            </div>
+            <div class="form-group">
+                <label for="al">Albuminuria (al) <span style="color: var(--danger);">*</span></label>
+                <select name="al" id="al" class="form-control" required>
+                    <option value="0" {% if not values or values.al == '0' %}selected{% endif %}>0 (Negative / Trace)</option>
+                    <option value="1" {% if values and values.al == '1' %}selected{% endif %}>1 (1+ Mild)</option>
+                    <option value="2" {% if values and values.al == '2' %}selected{% endif %}>2 (2+ Moderate)</option>
+                    <option value="3" {% if values and values.al == '3' %}selected{% endif %}>3 (3+ Marked)</option>
+                    <option value="4" {% if values and values.al == '4' %}selected{% endif %}>4 (4+ Severe)</option>
+                    <option value="5" {% if values and values.al == '5' %}selected{% endif %}>5 (5+ Critical)</option>
+                </select>
+                <span class="form-hint">Protein dipstick tier</span>
+            </div>
+            <div class="form-group">
+                <label for="su">Urine Sugar (su) <span style="color: var(--danger);">*</span></label>
+                <select name="su" id="su" class="form-control" required>
+                    <option value="0" {% if not values or values.su == '0' %}selected{% endif %}>0 (Negative)</option>
+                    <option value="1" {% if values and values.su == '1' %}selected{% endif %}>1 (1+)</option>
+                    <option value="2" {% if values and values.su == '2' %}selected{% endif %}>2 (2+)</option>
+                    <option value="3" {% if values and values.su == '3' %}selected{% endif %}>3 (3+)</option>
+                    <option value="4" {% if values and values.su == '4' %}selected{% endif %}>4 (4+)</option>
+                    <option value="5" {% if values and values.su == '5' %}selected{% endif %}>5 (5+)</option>
+                </select>
+                <span class="form-hint">Glycosuria dipstick</span>
+            </div>
+            <div class="form-group">
+                <label for="rbc">Red Blood Cells in Urine (rbc) <span style="color: var(--danger);">*</span></label>
+                <select name="rbc" id="rbc" class="form-control" required>
+                    <option value="normal" {% if not values or values.rbc == 'normal' %}selected{% endif %}>Normal</option>
+                    <option value="abnormal" {% if values and values.rbc == 'abnormal' %}selected{% endif %}>Abnormal (Hematuria)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="pc">Pus Cells in Urine (pc) <span style="color: var(--danger);">*</span></label>
+                <select name="pc" id="pc" class="form-control" required>
+                    <option value="normal" {% if not values or values.pc == 'normal' %}selected{% endif %}>Normal</option>
+                    <option value="abnormal" {% if values and values.pc == 'abnormal' %}selected{% endif %}>Abnormal (Pyuria)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="pcc">Pus Cell Clumps (pcc) <span style="color: var(--danger);">*</span></label>
+                <select name="pcc" id="pcc" class="form-control" required>
+                    <option value="notpresent" {% if not values or values.pcc == 'notpresent' %}selected{% endif %}>Not Present</option>
+                    <option value="present" {% if values and values.pcc == 'present' %}selected{% endif %}>Present</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="ba">Bacteria (ba) <span style="color: var(--danger);">*</span></label>
+                <select name="ba" id="ba" class="form-control" required>
+                    <option value="notpresent" {% if not values or values.ba == 'notpresent' %}selected{% endif %}>Not Present</option>
+                    <option value="present" {% if values and values.ba == 'present' %}selected{% endif %}>Present</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Section 4: Hematology & Systemic Symptoms -->
+        <div class="form-section-title">
+            <i class="fa-solid fa-droplet"></i> 4. Hematology & Systemic Symptoms
+        </div>
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="hemo">Hemoglobin (g/dL) <span style="color: var(--danger);">*</span></label>
+                <input type="number" step="0.1" min="1" max="25" name="hemo" id="hemo" class="form-control" placeholder="e.g. 14.5" required value="{{ values.hemo if values else '' }}">
+                <span class="form-hint">Normal: 12.0 - 17.5 g/dL</span>
+            </div>
+            <div class="form-group">
+                <label for="pcv">Packed Cell Volume (PCV %) <span style="color: var(--danger);">*</span></label>
+                <input type="number" step="any" min="10" max="65" name="pcv" id="pcv" class="form-control" placeholder="e.g. 44" required value="{{ values.pcv if values else '' }}">
+                <span class="form-hint">Hematocrit %</span>
+            </div>
+            <div class="form-group">
+                <label for="wbcc">White Blood Cell Count (/cumm) <span style="color: var(--danger);">*</span></label>
+                <input type="number" step="any" min="1000" max="40000" name="wbcc" id="wbcc" class="form-control" placeholder="e.g. 7800" required value="{{ values.wbcc if values else '' }}">
+                <span class="form-hint">Normal: 4000 - 11000</span>
+            </div>
+            <div class="form-group">
+                <label for="rbcc">Red Blood Cell Count (mill/cmm) <span style="color: var(--danger);">*</span></label>
+                <input type="number" step="0.01" min="1" max="10" name="rbcc" id="rbcc" class="form-control" placeholder="e.g. 5.1" required value="{{ values.rbcc if values else '' }}">
+                <span class="form-hint">Normal: 4.2 - 5.9</span>
+            </div>
+            <div class="form-group">
+                <label for="appet">Appetite (appet) <span style="color: var(--danger);">*</span></label>
+                <select name="appet" id="appet" class="form-control" required>
+                    <option value="good" {% if not values or values.appet == 'good' %}selected{% endif %}>Good</option>
+                    <option value="poor" {% if values and values.appet == 'poor' %}selected{% endif %}>Poor (Uremic)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="pe">Pedal Edema (pe) <span style="color: var(--danger);">*</span></label>
+                <select name="pe" id="pe" class="form-control" required>
+                    <option value="no" {% if not values or values.pe == 'no' %}selected{% endif %}>No</option>
+                    <option value="yes" {% if values and values.pe == 'yes' %}selected{% endif %}>Yes</option>
+                </select>
+                <span class="form-hint">Fluid retention</span>
+            </div>
+            <div class="form-group">
+                <label for="ane">Anemia Symptom (ane) <span style="color: var(--danger);">*</span></label>
+                <select name="ane" id="ane" class="form-control" required>
+                    <option value="no" {% if not values or values.ane == 'no' %}selected{% endif %}>No</option>
+                    <option value="yes" {% if values and values.ane == 'yes' %}selected{% endif %}>Yes</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Form Submission Bar -->
+        <div style="margin-top: 2rem; padding-top: 1.5rem; border-top: 2px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+            <div style="font-size: 0.85rem; color: var(--text-secondary);">
+                <i class="fa-solid fa-lock" style="color: var(--secondary);"></i> All predictions are evaluated in real time using the loaded Joblib ML model pipeline.
+            </div>
+            <div style="display: flex; gap: 1rem;">
+                <button type="reset" class="btn btn-outline">
+                    <i class="fa-solid fa-rotate-left"></i> Reset Form
+                </button>
+                <button type="submit" class="btn btn-primary" id="btn_submit_prediction" style="padding: 0.85rem 2.25rem; font-size: 1.05rem;">
+                    <i class="fa-solid fa-calculator"></i> <span id="btn_submit_label">{% if active_tab == 'uci_patient' %}Predict from Existing UCI Record{% else %}Predict CKD Risk{% endif %}</span>
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Switch between Option A (UCI Patient) and Option B (New Patient)
+function switchMode(mode) {
+    document.getElementById('prediction_mode_input').value = mode;
+
+    const cardUci = document.getElementById('card_mode_uci');
+    const cardNew = document.getElementById('card_mode_new');
+    const panelUci = document.getElementById('panel_uci_controls');
+    const panelNew = document.getElementById('panel_new_controls');
+    const btnLabel = document.getElementById('btn_submit_label');
+
+    if (mode === 'uci_patient') {
+        cardUci.classList.add('active');
+        cardNew.classList.remove('active');
+        panelUci.style.display = 'block';
+        panelNew.style.display = 'none';
+        btnLabel.innerText = "Predict from Existing UCI Record";
+    } else {
+        cardNew.classList.add('active');
+        cardUci.classList.remove('active');
+        panelNew.style.display = 'block';
+        panelUci.style.display = 'none';
+        btnLabel.innerText = "Predict CKD Risk";
+    }
+}
+
+// Load selected UCI patient parameters via API
+function loadSelectedUciPatient(patientId) {
+    if (!patientId && patientId !== '0' && patientId !== 0) return;
+
+    fetch('/api/uci-patient/' + patientId)
+        .then(response => {
+            if (!response.ok) throw new Error("Could not load patient record.");
+            return response.json();
+        })
+        .then(data => {
+            if (!data.success) {
+                alert(data.message || "Failed to load patient record.");
+                return;
+            }
+            const p = data.clinical_parameters;
+
+            // Populate all 24 fields
+            for (const key in p) {
+                const el = document.getElementById(key);
+                if (el) {
+                    el.value = p[key];
+                }
+            }
+
+            // Update status banner
+            document.getElementById('uci_loaded_title').innerText = "Loaded UCI Patient #" + data.patient_id;
+            document.getElementById('uci_loaded_desc').innerText = "Parameters populated into the 24 fields below. You can review or modify any value before prediction.";
+            
+            const badge = document.getElementById('uci_ground_truth_badge');
+            badge.innerText = "Original UCI Ground Truth: " + data.original_diagnosis;
+            if (data.original_diagnosis === 'CKD') {
+                badge.className = "badge badge-danger";
+            } else {
+                badge.className = "badge badge-success";
+            }
+        })
+        .catch(err => {
+            console.error(err);
+            alert("Error loading UCI patient data: " + err.message);
+        });
+}
+
+// Template loaders for New Patient mode
+function loadSample(type) {
+    if (type === 'healthy') {
+        document.getElementById('age').value = '35';
+        document.getElementById('bp').value = '70';
+        document.getElementById('htn').value = 'no';
+        document.getElementById('dm').value = 'no';
+        document.getElementById('cad').value = 'no';
+        document.getElementById('sc').value = '0.9';
+        document.getElementById('bu').value = '25';
+        document.getElementById('sod').value = '140';
+        document.getElementById('pot').value = '4.2';
+        document.getElementById('bgr').value = '95';
+        document.getElementById('sg').value = '1.020';
+        document.getElementById('al').value = '0';
+        document.getElementById('su').value = '0';
+        document.getElementById('rbc').value = 'normal';
+        document.getElementById('pc').value = 'normal';
+        document.getElementById('pcc').value = 'notpresent';
+        document.getElementById('ba').value = 'notpresent';
+        document.getElementById('hemo').value = '15.2';
+        document.getElementById('pcv').value = '46';
+        document.getElementById('wbcc').value = '6800';
+        document.getElementById('rbcc').value = '5.2';
+        document.getElementById('appet').value = 'good';
+        document.getElementById('pe').value = 'no';
+        document.getElementById('ane').value = 'no';
+        if (document.getElementById('custom_patient_id')) {
+            document.getElementById('custom_patient_id').value = 'NEW-HEALTHY-SAMPLE-01';
+        }
+    } else if (type === 'ckd') {
+        document.getElementById('age').value = '64';
+        document.getElementById('bp').value = '150';
+        document.getElementById('htn').value = 'yes';
+        document.getElementById('dm').value = 'yes';
+        document.getElementById('cad').value = 'yes';
+        document.getElementById('sc').value = '3.8';
+        document.getElementById('bu').value = '85';
+        document.getElementById('sod').value = '130';
+        document.getElementById('pot').value = '5.4';
+        document.getElementById('bgr').value = '185';
+        document.getElementById('sg').value = '1.010';
+        document.getElementById('al').value = '3';
+        document.getElementById('su').value = '2';
+        document.getElementById('rbc').value = 'abnormal';
+        document.getElementById('pc').value = 'abnormal';
+        document.getElementById('pcc').value = 'present';
+        document.getElementById('ba').value = 'present';
+        document.getElementById('hemo').value = '9.5';
+        document.getElementById('pcv').value = '28';
+        document.getElementById('wbcc').value = '11500';
+        document.getElementById('rbcc').value = '3.4';
+        document.getElementById('appet').value = 'poor';
+        document.getElementById('pe').value = 'yes';
+        document.getElementById('ane').value = 'yes';
+        if (document.getElementById('custom_patient_id')) {
+            document.getElementById('custom_patient_id').value = 'NEW-CKD-HIGHRISK-01';
+        }
+    }
+}
+
+// Clear all inputs
+function clearAllFields() {
+    const inputs = document.querySelectorAll('#prediction_form input[type="number"], #prediction_form input[type="text"]');
+    inputs.forEach(input => input.value = '');
+    document.getElementById('sg').value = '1.020';
+    document.getElementById('al').value = '0';
+    document.getElementById('su').value = '0';
+    document.getElementById('rbc').value = 'normal';
+    document.getElementById('pc').value = 'normal';
+    document.getElementById('pcc').value = 'notpresent';
+    document.getElementById('ba').value = 'notpresent';
+    document.getElementById('htn').value = 'no';
+    document.getElementById('dm').value = 'no';
+    document.getElementById('cad').value = 'no';
+    document.getElementById('appet').value = 'good';
+    document.getElementById('pe').value = 'no';
+    document.getElementById('ane').value = 'no';
+}
+</script>
+{% endblock %}

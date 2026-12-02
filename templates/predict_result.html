@@ -1,0 +1,299 @@
+{% extends "base.html" %}
+
+{% block title %}NephroScreen AI - Clinical Prediction Assessment Result{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 2rem;">
+    <!-- Result Header -->
+    <div class="card-header" style="flex-wrap: wrap; gap: 0.75rem;">
+        <div>
+            <span class="badge badge-info" style="margin-bottom: 0.35rem; display: inline-block;">
+                <i class="fa-solid fa-clipboard-check"></i> {{ prediction_mode }}
+            </span>
+            <h2 class="card-title" style="font-size: 1.4rem; color: var(--primary-dark);">
+                <i class="fa-solid fa-file-waveform"></i> Clinical Decision Support Assessment: {{ patient_label }}
+            </h2>
+        </div>
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+            <a href="{{ url_for('predict') }}" class="btn btn-outline" style="font-size: 0.85rem;">
+                <i class="fa-solid fa-arrow-left"></i> New Screening
+            </a>
+            <a href="{{ url_for('download_report', patient_id=patient_id) }}" class="btn btn-primary" style="font-size: 0.85rem;" target="_blank">
+                <i class="fa-solid fa-file-pdf"></i> Download Official Clinical Report
+            </a>
+        </div>
+    </div>
+
+    <!-- Diagnostic Result Banner -->
+    <div style="background: {% if result.is_ckd %}#fee2e2{% else %}#dcfce7{% endif %}; border: 2px solid {% if result.is_ckd %}#ef4444{% else %}#22c55e{% endif %}; border-radius: var(--radius-md); padding: 1.5rem; display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+        <div style="display: flex; align-items: center; gap: 1.25rem;">
+            <div style="width: 58px; height: 58px; border-radius: 50%; background: {% if result.is_ckd %}#dc2626{% else %}#16a34a{% endif %}; color: white; display: flex; align-items: center; justify-content: center; font-size: 1.85rem; flex-shrink: 0;">
+                {% if result.is_ckd %}
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                {% else %}
+                    <i class="fa-solid fa-circle-check"></i>
+                {% endif %}
+            </div>
+            <div>
+                <span style="font-size: 0.8rem; font-weight: 700; text-transform: uppercase; color: {% if result.is_ckd %}#991b1b{% else %}#166534{% endif %};">
+                    Screening Diagnostic Classification
+                </span>
+                <h2 style="font-size: 1.85rem; font-weight: 800; color: {% if result.is_ckd %}#7f1d1d{% else %}#14532d{% endif %}; margin: 0.15rem 0;">
+                    {{ result.prediction_display or result.prediction }} &mdash; {{ result.risk_category }}
+                </h2>
+                <div style="font-size: 0.875rem; color: {% if result.is_ckd %}#991b1b{% else %}#166534{% endif %}; display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                    <span>Model: <strong>{{ result.model_used }} Pipeline</strong></span>
+                    {% if timestamp %}
+                        <span>&bull; Timestamp: <strong>{{ timestamp }}</strong></span>
+                    {% endif %}
+                    {% if 'UCI' in prediction_mode %}
+                        <span>&bull; Original UCI Ground Truth: <strong>{{ original_diagnosis }}</strong></span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div style="text-align: right;">
+            <div style="font-size: 0.85rem; font-weight: 600; color: var(--text-secondary);">Model-Estimated CKD Probability</div>
+            <div style="font-size: 2.35rem; font-weight: 800; color: {% if result.is_ckd %}#dc2626{% else %}#16a34a{% endif %};">
+                {{ "%.2f"|format(result.probability_ckd * 100) }}%
+            </div>
+            <div style="font-size: 0.8rem; color: var(--text-muted);">
+                Model-Estimated Not-CKD Probability: {{ "%.2f"|format(result.probability_not_ckd * 100) }}%
+            </div>
+        </div>
+    </div>
+
+    <!-- Probability Risk Progress Bar & Visual Chart -->
+    <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; align-items: center; margin-bottom: 2rem;">
+        <div>
+            <div style="display: flex; justify-content: space-between; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--text-secondary);">
+                <span>Low Risk (&lt; 40%)</span>
+                <span>Moderate Risk (40% - 74%)</span>
+                <span>High Risk (&ge; 75%)</span>
+            </div>
+            <div style="width: 100%; height: 14px; background: #e2e8f0; border-radius: 9999px; overflow: hidden; position: relative;">
+                <div style="height: 100%; width: {{ result.probability_ckd * 100 }}%; background: {% if result.probability_ckd >= 0.75 %}#dc2626{% elif result.probability_ckd >= 0.40 %}#d97706{% else %}#16a34a{% endif %}; transition: width 0.5s ease;"></div>
+            </div>
+            <p style="font-size: 0.825rem; color: var(--text-secondary); margin-top: 0.75rem; line-height: 1.5;">
+                <strong>Result Interpretation:</strong> The trained {{ result.model_used }} pipeline computed a model-estimated CKD risk score of <strong>{{ "%.2f"|format(result.probability_ckd * 100) }}%</strong> (and Not-CKD score of <strong>{{ "%.2f"|format(result.probability_not_ckd * 100) }}%</strong>) from the 24 clinical inputs and 7 engineered features. This is a statistical screening estimate, not a clinically confirmed diagnosis.
+            </p>
+        </div>
+        <div style="max-height: 150px; display: flex; justify-content: center;">
+            <canvas id="riskDonutChart" width="140" height="140"></canvas>
+        </div>
+    </div>
+
+    <!-- Mode Assessment Details Card -->
+    {% if 'UCI' in prediction_mode %}
+    <div style="background: #f0fdf4; border: 1px solid #86efac; border-radius: var(--radius-sm); padding: 1rem 1.25rem; margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+        <div>
+            <h4 style="font-size: 0.95rem; color: #166534; font-weight: 700;">
+                <i class="fa-solid fa-circle-check"></i> Benchmark Dataset Ground Truth Alignment
+            </h4>
+            <p style="font-size: 0.85rem; color: #15803d; margin-top: 0.25rem;">
+                This patient record was loaded from the UCI repository. The original target diagnosis in the clinical record was <strong>{{ original_diagnosis }}</strong>.
+                The model independently processed the 24 laboratory parameters and predicted <strong>{{ result.prediction }}</strong> with {{ "%.1f"|format(result.probability_ckd * 100) }}% probability.
+            </p>
+        </div>
+        <div>
+            {% if (result.prediction == 'CKD' and original_diagnosis == 'CKD') or (result.prediction == 'Not CKD' and original_diagnosis == 'Not CKD') %}
+                <span class="badge badge-success" style="font-size: 0.85rem; padding: 0.4rem 0.75rem;">
+                    <i class="fa-solid fa-check-double"></i> Ground Truth Match
+                </span>
+            {% else %}
+                <span class="badge badge-warning" style="font-size: 0.85rem; padding: 0.4rem 0.75rem;">
+                    Re-evaluated
+                </span>
+            {% endif %}
+        </div>
+    </div>
+    {% else %}
+    <div style="background: #f8fafc; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 1rem 1.25rem; margin-bottom: 1.5rem;">
+        <h4 style="font-size: 0.95rem; color: var(--primary-dark); font-weight: 700;">
+            <i class="fa-solid fa-user-plus"></i> Live Independent Patient Assessment
+        </h4>
+        <p style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.25rem;">
+            This evaluation was conducted on a newly submitted clinical profile. Parameters were normalized using the training pipeline's StandardScaler and evaluated through the pre-trained {{ result.model_used }} classifier.
+        </p>
+    </div>
+    {% endif %}
+
+    <!-- Engineered Clinical Features & Biomarkers Evaluation -->
+    <h3 style="color: var(--primary-dark); margin-bottom: 1rem;">
+        <i class="fa-solid fa-microscope"></i> Clinical Biomarkers & Engineered Feature Analysis
+    </h3>
+    <div class="dashboard-grid" style="margin-bottom: 1.5rem;">
+        <div class="card" style="padding: 1rem;">
+            <div style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600;">COMBINED RISK INDEX</div>
+            <div style="font-size: 1.75rem; font-weight: 700; color: {% if result.features_engineered.combined_risk_index > 0 %}var(--danger){% else %}var(--success){% endif %};">
+                {{ result.features_engineered.combined_risk_index }} / 3
+            </div>
+            <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.25rem;">
+                Composite sum of Anemia ({{ result.features_engineered.anemia_risk }}), HTN ({{ result.features_engineered.hypertension_risk }}), and Diabetes ({{ result.features_engineered.diabetes_risk }}).
+            </div>
+        </div>
+
+        <div class="card" style="padding: 1rem;">
+            <div style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600;">KIDNEY FUNCTION SCORE (BUN/Cr)</div>
+            <div style="font-size: 1.75rem; font-weight: 700; color: var(--primary-dark);">
+                {{ "%.2f"|format(result.features_engineered.kidney_function_score) }}
+            </div>
+            <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.25rem;">
+                Blood Urea / max(Serum Creatinine, 0.1). Normal ratio: 10 - 20.
+            </div>
+        </div>
+
+        <div class="card" style="padding: 1rem;">
+            <div style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600;">BP SEVERITY TIER</div>
+            <div style="font-size: 1.75rem; font-weight: 700; color: {% if result.features_engineered.bp_severity >= 3 %}var(--danger){% elif result.features_engineered.bp_severity > 0 %}var(--warning){% else %}var(--success){% endif %};">
+                Tier {{ result.features_engineered.bp_severity }} / 4
+            </div>
+            <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.25rem;">
+                ACC/AHA clinical classification (Level 0: Normal to Level 4: Crisis).
+            </div>
+        </div>
+
+        <div class="card" style="padding: 1rem;">
+            <div style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600;">HEMOGLOBIN STATUS TIER</div>
+            <div style="font-size: 1.75rem; font-weight: 700; color: {% if result.features_engineered.hemoglobin_status >= 2 %}var(--danger){% elif result.features_engineered.hemoglobin_status > 0 %}var(--warning){% else %}var(--success){% endif %};">
+                Tier {{ result.features_engineered.hemoglobin_status }} / 4
+            </div>
+            <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.25rem;">
+                WHO clinical anemia grading (Level 0: Optimal to Level 4: Critical).
+            </div>
+        </div>
+    </div>
+
+    <!-- Submitted Patient Clinical Parameters Table -->
+    <h3 style="color: var(--primary-dark); margin-bottom: 0.75rem;">
+        <i class="fa-solid fa-clipboard-list"></i> Evaluated Patient Clinical Parameters
+    </h3>
+    <div class="table-responsive">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Clinical Parameter</th>
+                    <th>Patient Value</th>
+                    <th>Reference Range</th>
+                    <th>Clinical Parameter</th>
+                    <th>Patient Value</th>
+                    <th>Reference Range</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><strong>Age</strong></td>
+                    <td>{{ patient.age }} yrs</td>
+                    <td>Adulthood</td>
+                    <td><strong>Serum Creatinine (sc)</strong></td>
+                    <td><strong style="color: {% if patient.sc|float > 1.4 %}var(--danger){% else %}var(--success){% endif %};">{{ patient.sc }} mg/dL</strong></td>
+                    <td>0.6 - 1.2 mg/dL</td>
+                </tr>
+                <tr>
+                    <td><strong>Blood Pressure (bp)</strong></td>
+                    <td>{{ patient.bp }} mmHg</td>
+                    <td>&lt; 120 mmHg</td>
+                    <td><strong>Blood Urea (bu)</strong></td>
+                    <td><strong style="color: {% if patient.bu|float > 45 %}var(--danger){% else %}var(--success){% endif %};">{{ patient.bu }} mg/dL</strong></td>
+                    <td>10 - 45 mg/dL</td>
+                </tr>
+                <tr>
+                    <td><strong>Specific Gravity (sg)</strong></td>
+                    <td>{{ patient.sg }}</td>
+                    <td>1.015 - 1.025</td>
+                    <td><strong>Blood Glucose Random (bgr)</strong></td>
+                    <td>{{ patient.bgr }} mg/dL</td>
+                    <td>70 - 140 mg/dL</td>
+                </tr>
+                <tr>
+                    <td><strong>Albuminuria (al)</strong></td>
+                    <td><span class="badge {% if patient.al|int > 0 %}badge-danger{% else %}badge-success{% endif %}">Tier {{ patient.al }}</span></td>
+                    <td>0 (Negative)</td>
+                    <td><strong>Hemoglobin (hemo)</strong></td>
+                    <td><strong style="color: {% if patient.hemo|float < 12 %}var(--danger){% else %}var(--success){% endif %};">{{ patient.hemo }} g/dL</strong></td>
+                    <td>12.0 - 17.5 g/dL</td>
+                </tr>
+                <tr>
+                    <td><strong>Urinary Sugar (su)</strong></td>
+                    <td>Tier {{ patient.su }}</td>
+                    <td>0 (Negative)</td>
+                    <td><strong>Packed Cell Volume (pcv)</strong></td>
+                    <td>{{ patient.pcv }} %</td>
+                    <td>38 - 50 %</td>
+                </tr>
+                <tr>
+                    <td><strong>Hypertension (htn)</strong></td>
+                    <td><span class="badge {% if patient.htn == 'yes' %}badge-warning{% else %}badge-info{% endif %}">{{ patient.htn|upper }}</span></td>
+                    <td>No</td>
+                    <td><strong>Diabetes Mellitus (dm)</strong></td>
+                    <td><span class="badge {% if patient.dm == 'yes' %}badge-warning{% else %}badge-info{% endif %}">{{ patient.dm|upper }}</span></td>
+                    <td>No</td>
+                </tr>
+                <tr>
+                    <td><strong>Red Blood Cells (rbc)</strong></td>
+                    <td>{{ patient.rbc|capitalize }}</td>
+                    <td>Normal</td>
+                    <td><strong>Pus Cells (pc)</strong></td>
+                    <td>{{ patient.pc|capitalize }}</td>
+                    <td>Normal</td>
+                </tr>
+                <tr>
+                    <td><strong>Appetite</strong></td>
+                    <td>{{ patient.appet|capitalize }}</td>
+                    <td>Good</td>
+                    <td><strong>Pedal Edema (pe)</strong></td>
+                    <td>{{ patient.pe|upper }}</td>
+                    <td>No</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Suggested Clinical Next Steps -->
+    <div style="background: #f8fafc; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 1.25rem; margin-top: 1.5rem;">
+        <h4 style="color: var(--primary-dark); margin-bottom: 0.5rem;"><i class="fa-solid fa-user-doctor"></i> Suggested Clinical Next Steps:</h4>
+        <ul style="padding-left: 1.25rem; font-size: 0.875rem; color: var(--text-secondary); line-height: 1.6;">
+            {% if result.is_ckd %}
+                <li style="color: var(--danger); font-weight: 600;">Immediate nephrological referral recommended for formal staging via eGFR (CKD-EPI) and bilateral renal ultrasonography.</li>
+                <li>Evaluate urinary Albumin-to-Creatinine Ratio (uACR) and 24-hour proteinuria.</li>
+                <li>Implement aggressive blood pressure control (target &lt; 130/80 mmHg per KDIGO guidelines) with ACE-inhibitor or ARB therapy.</li>
+            {% else %}
+                <li style="color: var(--success); font-weight: 600;">Patient exhibits a low immediate risk profile based on current physiological presentation.</li>
+                <li>Continue standard annual wellness screening and maintain cardiovascular lifestyle habits.</li>
+                <li>Recommend repeat renal function screening sooner if hypertension, diabetes, or new urinary symptoms arise.</li>
+            {% endif %}
+        </ul>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const ctx = document.getElementById('riskDonutChart');
+    if (ctx && typeof Chart !== 'undefined') {
+        const ckdProb = {{ (result.probability_ckd * 100)|round(2) }};
+        const notCkdProb = {{ (result.probability_not_ckd * 100)|round(2) }};
+        new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: ['CKD Risk %', 'Not-CKD %'],
+                datasets: [{
+                    data: [ckdProb, notCkdProb],
+                    backgroundColor: ['#dc2626', '#16a34a'],
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: false,
+                plugins: {
+                    legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+                },
+                cutout: '62%'
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

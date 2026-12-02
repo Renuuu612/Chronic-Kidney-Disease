@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+
+{% block title %}NephroScreen AI - Clinical & ML Visualizations{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 2rem;">
+    <div class="card-header">
+        <div>
+            <h2 class="card-title" style="font-size: 1.35rem; color: var(--primary-dark);">
+                <i class="fa-solid fa-chart-area"></i> Clinical Exploratory Data Analysis & Model Evaluation Gallery
+            </h2>
+            <p style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.25rem;">
+                Empirical charts generated directly from the 400 patient cohort records and pipeline training experiments.
+            </p>
+        </div>
+    </div>
+
+    <!-- Section 1: Model Evaluation & Validation Visualizations -->
+    <h3 style="color: var(--primary-dark); margin-top: 1rem; margin-bottom: 1rem; border-bottom: 2px solid var(--primary-light); padding-bottom: 0.35rem;">
+        <i class="fa-solid fa-square-poll-vertical"></i> 1. Model Evaluation & Comparative Diagnostics
+    </h3>
+    <div class="gallery-grid" style="margin-bottom: 2.5rem;">
+        <div class="gallery-item">
+            <img src="{{ url_for('static', filename='images/roc_curves_comparison.png') }}" alt="ROC Curves Comparison">
+            <div class="gallery-caption">
+                <h4>Receiver Operating Characteristic (ROC) Comparison</h4>
+                <p>Demonstrates outstanding discriminative capacity: XGBoost (AUC = 1.0000), Random Forest (AUC = 0.9993), and Logistic Regression (AUC = 0.9993).</p>
+            </div>
+        </div>
+
+        <div class="gallery-item">
+            <img src="{{ url_for('static', filename='images/model_performance_comparison.png') }}" alt="Model Performance Comparison">
+            <div class="gallery-caption">
+                <h4>Performance Metrics Comparison vs 95% Benchmark</h4>
+                <p>Compares Accuracy, Precision, Recall, F1, and ROC-AUC against the designated 95% clinical benchmark across all 3 evaluated algorithms.</p>
+            </div>
+        </div>
+
+        <div class="gallery-item">
+            <img src="{{ url_for('static', filename='images/feature_importance_top15.png') }}" alt="Top 15 Feature Importance">
+            <div class="gallery-caption">
+                <h4>Top 15 Most Influential Clinical Features (Random Forest)</h4>
+                <p>Quantifies Gini impurity reduction. Highlights Albumin, Serum Creatinine, Hemoglobin, Specific Gravity, and our engineered Kidney Function Score.</p>
+            </div>
+        </div>
+
+        <div class="gallery-item">
+            <img src="{{ url_for('static', filename='images/cross_validation_comparison.png') }}" alt="Cross-Validation Distribution">
+            <div class="gallery-caption">
+                <h4>5-Fold Stratified Cross-Validation ROC-AUC Spread</h4>
+                <p>Validates model stability across independent folds, verifying zero variance collapse and exceptional generalization prior to testing.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Section 2: Confusion Matrices -->
+    <h3 style="color: var(--primary-dark); margin-top: 1rem; margin-bottom: 1rem; border-bottom: 2px solid var(--primary-light); padding-bottom: 0.35rem;">
+        <i class="fa-solid fa-table-cells"></i> 2. Algorithm-Specific Test Confusion Matrices (N=80)
+    </h3>
+    <div class="gallery-grid" style="grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); margin-bottom: 2.5rem;">
+        <div class="gallery-item">
+            <img src="{{ url_for('static', filename='images/confusion_matrix_xgboost.png') }}" alt="Confusion Matrix XGBoost">
+            <div class="gallery-caption">
+                <h4>XGBoost Classifier Confusion Matrix</h4>
+                <p>Test set: 30 True Negatives, 50 True Positives, 0 False Negatives, 0 False Positives (100% Accuracy & Recall).</p>
+            </div>
+        </div>
+
+        <div class="gallery-item">
+            <img src="{{ url_for('static', filename='images/confusion_matrix_random_forest.png') }}" alt="Confusion Matrix Random Forest">
+            <div class="gallery-caption">
+                <h4>Random Forest Classifier Confusion Matrix</h4>
+                <p>Test set: 29 True Negatives, 1 False Positive, 50 True Positives, 0 False Negatives (100% Recall, 98.75% Accuracy).</p>
+            </div>
+        </div>
+
+        <div class="gallery-item">
+            <img src="{{ url_for('static', filename='images/confusion_matrix_logistic_regression.png') }}" alt="Confusion Matrix Logistic Regression">
+            <div class="gallery-caption">
+                <h4>Logistic Regression Classifier Confusion Matrix</h4>
+                <p>Test set: 30 True Negatives, 0 False Positives, 48 True Positives, 2 False Negatives (96.0% Recall, 97.5% Accuracy).</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Section 3: Exploratory Data Analysis (EDA) -->
+    <h3 style="color: var(--primary-dark); margin-top: 1rem; margin-bottom: 1rem; border-bottom: 2px solid var(--primary-light); padding-bottom: 0.35rem;">
+        <i class="fa-solid fa-magnifying-glass-chart"></i> 3. Clinical Exploratory Data Analysis (UCI CKD Cohort N=400)
+    </h3>
+    <div class="gallery-grid">
+        <div class="gallery-item">
+            <img src="{{ url_for('static', filename='images/target_distribution_pie.png') }}" alt="Target Distribution Pie">
+            <div class="gallery-caption">
+                <h4>Target Cohort Distribution (Pie Chart)</h4>
+                <p>Illustrates class ratio: 250 CKD positive patients (62.5%) versus 150 Not-CKD patients (37.5%).</p>
+            </div>
+        </div>
+
+        <div class="gallery-item">
+            <img src="{{ url_for('static', filename='images/target_distribution_bar.png') }}" alt="Target Distribution Bar">
+            <div class="gallery-caption">
+                <h4>Target Class Absolute Frequency</h4>
+                <p>Highlights moderate class imbalance addressed through our leakage-free SMOTE oversampling pipeline.</p>
+            </div>
+        </div>
+
+        <div class="gallery-item">
+            <img src="{{ url_for('static', filename='images/age_distribution_ckd.png') }}" alt="Age Distribution">
+            <div class="gallery-caption">
+                <h4>Patient Age Density Distribution by CKD Status</h4>
+                <p>Shows CKD risk prevalence rising significantly in patients aged 50-70 years compared to younger cohorts.</p>
+            </div>
+        </div>
+
+        <div class="gallery-item">
+            <img src="{{ url_for('static', filename='images/blood_pressure_distribution.png') }}" alt="Blood Pressure Distribution">
+            <div class="gallery-caption">
+                <h4>Blood Pressure Across Patient Cohorts (mmHg)</h4>
+                <p>Demonstrates systemic shift toward elevated blood pressure (&gt;140 mmHg) in renal disease cohorts.</p>
+            </div>
+        </div>
+
+        <div class="gallery-item">
+            <img src="{{ url_for('static', filename='images/hemoglobin_distribution.png') }}" alt="Hemoglobin Distribution">
+            <div class="gallery-caption">
+                <h4>Hemoglobin Concentration by CKD Status (g/dL)</h4>
+                <p>Visualizes severe renal anemia: CKD patients exhibit marked reduction (&lt;11 g/dL) due to impaired erythropoietin production.</p>
+            </div>
+        </div>
+
+        <div class="gallery-item">
+            <img src="{{ url_for('static', filename='images/serum_creatinine_distribution.png') }}" alt="Serum Creatinine Distribution">
+            <div class="gallery-caption">
+                <h4>Serum Creatinine Distribution (mg/dL)</h4>
+                <p>Violin plot demonstrating prominent right-skewed creatinine elevation in CKD patients due to compromised filtration.</p>
+            </div>
+        </div>
+
+        <div class="gallery-item">
+            <img src="{{ url_for('static', filename='images/correlation_heatmap_numerical.png') }}" alt="Correlation Heatmap">
+            <div class="gallery-caption">
+                <h4>Correlation Heatmap of Key Clinical & Engineered Features</h4>
+                <p>Triangular Pearson correlation matrix showing strong interrelationships between BUN, Creatinine, Hemoglobin, and PCV.</p>
+            </div>
+        </div>
+
+        <div class="gallery-item">
+            <img src="{{ url_for('static', filename='images/feature_vs_target_correlation.png') }}" alt="Feature vs Target Correlation">
+            <div class="gallery-caption">
+                <h4>Biomarker Correlation with CKD Target</h4>
+                <p>Ranks features by correlation magnitude, demonstrating high predictive power of albumin, serum creatinine, and engineered risk indices.</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

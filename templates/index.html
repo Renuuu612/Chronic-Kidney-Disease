@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+
+{% block title %}NephroScreen AI - Home Dashboard{% endblock %}
+
+{% block content %}
+<!-- Hero Card -->
+<div class="hero-card">
+    <h2>Chronic Kidney Disease Risk Prediction System</h2>
+    <p>
+        An automated, leakage-free clinical decision support platform utilizing advanced ensemble machine learning (Random Forest, XGBoost, and Logistic Regression) with SMOTE class imbalance handling and 7 clinically engineered biomarkers for early CKD risk stratification.
+    </p>
+    <div class="hero-actions">
+        <a href="{{ url_for('predict') }}" class="btn btn-secondary">
+            <i class="fa-solid fa-stethoscope"></i> Single Patient Screening
+        </a>
+        <a href="{{ url_for('batch') }}" class="btn btn-outline" style="border-color: white; color: white;">
+            <i class="fa-solid fa-file-csv"></i> Batch CSV Screening
+        </a>
+        <a href="{{ url_for('compare') }}" class="btn btn-outline" style="border-color: white; color: white;">
+            <i class="fa-solid fa-chart-simple"></i> View Model Performance
+        </a>
+    </div>
+</div>
+
+<!-- Live Screening Activity Counters (Real Screenings Only) -->
+<div class="card" style="margin-bottom: 1.5rem;">
+    <div class="card-header">
+        <span class="card-title"><i class="fa-solid fa-hospital-user" style="color: var(--primary);"></i> Live Clinical Screening Activity</span>
+        <span class="badge badge-info">Excludes Training/Sample Cohort</span>
+    </div>
+    <div class="dashboard-grid" style="margin-bottom: 0;">
+        <div style="padding: 0.75rem; background: #f8fafc; border-radius: var(--radius-sm); border-left: 4px solid var(--primary);">
+            <div style="font-size: 1.6rem; font-weight: 800; color: var(--primary-dark);">{{ screening_stats.total_screened }}</div>
+            <div style="font-size: 0.8rem; color: var(--text-secondary); font-weight: 600;">Total Patients Screened</div>
+        </div>
+        <div style="padding: 0.75rem; background: #fef2f2; border-radius: var(--radius-sm); border-left: 4px solid var(--danger);">
+            <div style="font-size: 1.6rem; font-weight: 800; color: var(--danger);">{{ screening_stats.ckd_detected }}</div>
+            <div style="font-size: 0.8rem; color: var(--text-secondary); font-weight: 600;">CKD-Risk Predictions</div>
+        </div>
+        <div style="padding: 0.75rem; background: #f0fdf4; border-radius: var(--radius-sm); border-left: 4px solid var(--success);">
+            <div style="font-size: 1.6rem; font-weight: 800; color: var(--success);">{{ screening_stats.not_ckd_detected }}</div>
+            <div style="font-size: 0.8rem; color: var(--text-secondary); font-weight: 600;">Not-CKD-Risk Predictions</div>
+        </div>
+        <div style="padding: 0.75rem; background: #eff6ff; border-radius: var(--radius-sm); border-left: 4px solid var(--accent);">
+            <div style="font-size: 1.6rem; font-weight: 800; color: var(--primary-dark);">{{ "%.1f"|format((best_metrics.accuracy or 0) * 100) }}%</div>
+            <div style="font-size: 0.8rem; color: var(--text-secondary); font-weight: 600;">Holdout Test Accuracy</div>
+        </div>
+    </div>
+</div>
+
+<!-- Performance Summary Cards -->
+<div class="dashboard-grid">
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title"><i class="fa-solid fa-bullseye" style="color: var(--primary);"></i> Optimal Model</span>
+            <span class="badge badge-success">Top Performer</span>
+        </div>
+        <div class="stat-box">
+            <div class="stat-value">{{ best_model_name }}</div>
+            <div class="stat-label">Production Pipeline Classifier</div>
+        </div>
+        <p style="margin-top: 0.75rem; font-size: 0.85rem; color: var(--text-secondary);">
+            Tuned with StandardScaler and SMOTE balancing to prioritize clinical recall.
+        </p>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title"><i class="fa-solid fa-shield-virus" style="color: var(--success);"></i> Test Recall</span>
+            <span class="badge badge-success">Critical Metric</span>
+        </div>
+        <div class="stat-box">
+            <div class="stat-value">{{ "%.1f"|format(best_metrics.recall * 100) }}%</div>
+            <div class="stat-label">50 / 50 High-Risk Patients Detected</div>
+        </div>
+        <p style="margin-top: 0.75rem; font-size: 0.85rem; color: var(--text-secondary);">
+            Zero false negatives in validation to minimize the chance of missed diagnoses.
+        </p>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title"><i class="fa-solid fa-chart-pie" style="color: var(--accent);"></i> Test ROC-AUC</span>
+            <span class="badge badge-info">Discrimination</span>
+        </div>
+        <div class="stat-box">
+            <div class="stat-value">{{ "%.4f"|format(best_metrics.roc_auc) }}</div>
+            <div class="stat-label">Area Under ROC Curve</div>
+        </div>
+        <p style="margin-top: 0.75rem; font-size: 0.85rem; color: var(--text-secondary);">
+            5-Fold Cross-Validation: {{ "%.4f"|format(cv_mean) }} &plusmn; {{ "%.4f"|format(cv_std) }}.
+        </p>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title"><i class="fa-solid fa-dna" style="color: var(--secondary);"></i> Biomarkers</span>
+            <span class="badge badge-info">Features</span>
+        </div>
+        <div class="stat-box">
+            <div class="stat-value">31 Features</div>
+            <div class="stat-label">24 Clinical + 7 Engineered</div>
+        </div>
+        <p style="margin-top: 0.75rem; font-size: 0.85rem; color: var(--text-secondary);">
+            Includes Combined Risk Index, BUN/Creatinine score, and BP severity tiers.
+        </p>
+    </div>
+</div>
+
+<!-- Project Overview Sections -->
+<div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; margin-bottom: 2rem;">
+    <!-- Left Column: Background & Objectives -->
+    <div class="card">
+        <h3 style="color: var(--primary-dark); margin-bottom: 0.75rem;"><i class="fa-solid fa-book-medical"></i> Clinical Background & Objectives</h3>
+        <p style="color: var(--text-secondary); margin-bottom: 1rem; font-size: 0.925rem; line-height: 1.6;">
+            Chronic Kidney Disease (CKD) represents a progressive loss in renal function over months or years. In early stages (Stages 1–3), patients are frequently asymptomatic despite irreversible nephron damage. Conventional screening requires manual synthesis of laboratory tests (serum creatinine, blood urea, albuminuria), vital signs, and patient history.
+        </p>
+        <p style="color: var(--text-secondary); margin-bottom: 1rem; font-size: 0.925rem; line-height: 1.6;">
+            <strong>NephroScreen AI</strong> bridges manual diagnostic latency by offering automated, multi-parameter risk screening that highlights subtle, non-linear disease markers and categorizes risk into actionable clinical strata.
+        </p>
+        <h4 style="color: var(--text-primary); margin-top: 1.25rem; margin-bottom: 0.5rem; font-size: 0.95rem;">Key System Objectives:</h4>
+        <ul style="padding-left: 1.25rem; color: var(--text-secondary); font-size: 0.9rem; line-height: 1.7;">
+            <li>Standardized clinical data preprocessing with zero-leakage median and mode imputation.</li>
+            <li>Integration of 7 novel clinical engineered biomarkers (anemia risk, hypertension risk, BUN/Creatinine ratio).</li>
+            <li>Rigorous SMOTE oversampling nested inside cross-validation pipelines to eliminate data contamination.</li>
+            <li>Comparative assessment of Random Forest, XGBoost, and Regularized Logistic Regression.</li>
+            <li>Streamlined single-patient and high-throughput batch CSV screening workflows.</li>
+        </ul>
+    </div>
+
+    <!-- Right Column: Technology Stack -->
+    <div class="card">
+        <h3 style="color: var(--primary-dark); margin-bottom: 0.75rem;"><i class="fa-solid fa-layer-group"></i> Technology Stack</h3>
+        <ul style="list-style: none; padding: 0; font-size: 0.875rem;">
+            <li style="padding: 0.5rem 0; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between;">
+                <span><strong>Core Language:</strong></span>
+                <span class="badge badge-info">Python 3.11</span>
+            </li>
+            <li style="padding: 0.5rem 0; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between;">
+                <span><strong>Machine Learning:</strong></span>
+                <span>Scikit-Learn, XGBoost</span>
+            </li>
+            <li style="padding: 0.5rem 0; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between;">
+                <span><strong>Imbalance Handling:</strong></span>
+                <span>imblearn SMOTE</span>
+            </li>
+            <li style="padding: 0.5rem 0; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between;">
+                <span><strong>Web Framework:</strong></span>
+                <span>Flask 3.1</span>
+            </li>
+            <li style="padding: 0.5rem 0; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between;">
+                <span><strong>Model Serialization:</strong></span>
+                <span>Joblib</span>
+            </li>
+            <li style="padding: 0.5rem 0; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between;">
+                <span><strong>Visualizations:</strong></span>
+                <span>Matplotlib & Seaborn</span>
+            </li>
+            <li style="padding: 0.5rem 0; display: flex; justify-content: space-between;">
+                <span><strong>Dataset:</strong></span>
+                <span title="UCI ML Repository">UCI CKD (N=400)</span>
+            </li>
+        </ul>
+    </div>
+</div>
+
+<!-- Algorithms Comparison Overview -->
+<div class="card">
+    <div class="card-header">
+        <span class="card-title"><i class="fa-solid fa-code-compare"></i> Evaluated Machine Learning Algorithms</span>
+        <a href="{{ url_for('compare') }}" class="btn btn-outline" style="font-size: 0.8rem; padding: 0.35rem 0.75rem;">Full Evaluation Metrics &rarr;</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Algorithm</th>
+                    <th>Model Configuration</th>
+                    <th>5-Fold CV ROC-AUC</th>
+                    <th>Test Accuracy</th>
+                    <th>Test Recall (CKD)</th>
+                    <th>Test ROC-AUC</th>
+                    <th>Clinical Role</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for name, m in all_metrics.items() %}
+                <tr>
+                    <td><strong>{{ name }}</strong></td>
+                    <td style="font-size: 0.8rem; color: var(--text-secondary);">
+                        {% if name == 'Random Forest' %}
+                            n=300, depth=12, balanced, sqrt
+                        {% elif name == 'XGBoost' %}
+                            n=200, depth=5, lr=0.05, sub=0.8
+                        {% else %}
+                            C=0.5, L2, lbfgs, max_iter=2000
+                        {% endif %}
+                    </td>
+                    <td><strong>{{ "%.4f"|format(m.cv_auc_mean) }}</strong> &plusmn; {{ "%.4f"|format(m.cv_auc_std) }}</td>
+                    <td>{{ "%.2f"|format(m.test.accuracy * 100) }}%</td>
+                    <td><span class="badge badge-success">{{ "%.2f"|format(m.test.recall * 100) }}%</span></td>
+                    <td>{{ "%.4f"|format(m.test.roc_auc) }}</td>
+                    <td style="font-size: 0.825rem;">
+                        {% if name == 'Random Forest' %}
+                            Robust non-linear decision trees; resilient to outliers.
+                        {% elif name == 'XGBoost' %}
+                            Gradient boosted ensemble; sharpest risk boundary.
+                        {% else %}
+                            Linear probability baseline with calibrated log-odds.
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

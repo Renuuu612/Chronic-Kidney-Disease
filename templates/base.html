@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}CKD Risk Prediction System{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <!-- Chart.js for interactive dashboard elements -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <!-- Top Navigation Bar -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="{{ url_for('index') }}" class="brand-logo">
+                <div class="brand-icon">
+                    <i class="fa-solid fa-heart-pulse"></i>
+                </div>
+                <div class="brand-text">
+                    <h1>NephroScreen AI</h1>
+                    <span>Chronic Kidney Disease Risk Prediction System</span>
+                </div>
+            </a>
+            <ul class="nav-links">
+                <li class="nav-item {% if request.endpoint == 'index' %}active{% endif %}">
+                    <a href="{{ url_for('index') }}"><i class="fa-solid fa-house"></i> Home</a>
+                </li>
+                <li class="nav-item {% if request.endpoint == 'predict' %}active{% endif %}">
+                    <a href="{{ url_for('predict') }}"><i class="fa-solid fa-user-doctor"></i> Single Prediction</a>
+                </li>
+                <li class="nav-item {% if request.endpoint == 'batch' %}active{% endif %}">
+                    <a href="{{ url_for('batch') }}"><i class="fa-solid fa-file-csv"></i> Batch Screening</a>
+                </li>
+                <li class="nav-item {% if request.endpoint == 'compare' %}active{% endif %}">
+                    <a href="{{ url_for('compare') }}"><i class="fa-solid fa-chart-line"></i> Model Comparison</a>
+                </li>
+                <li class="nav-item {% if request.endpoint == 'visualizations' %}active{% endif %}">
+                    <a href="{{ url_for('visualizations') }}"><i class="fa-solid fa-images"></i> Visualizations</a>
+                </li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Main Content Container -->
+    <main class="main-content">
+        <!-- Mandatory Healthcare Disclaimer Banner -->
+        <div class="disclaimer-banner">
+            <i class="fa-solid fa-triangle-exclamation fa-lg"></i>
+            <div>
+                <strong>Clinical Decision Support Disclaimer:</strong> This machine learning system is developed as an early screening and risk stratification aid for healthcare professionals. Model predictions require clinical correlation and do not substitute for certified nephrological diagnosis or laboratory verification.
+            </div>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="card" style="margin-bottom: 1rem; border-left: 4px solid {% if category=='error' %}var(--danger){% else %}var(--primary){% endif %}; padding: 0.75rem 1rem;">
+                        <strong>{{ category|capitalize }}:</strong> {{ message }}
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <p>&copy; 2026 NephroScreen AI &bull; Chronic Kidney Disease Risk Prediction Machine Learning Platform.</p>
+        <p style="margin-top: 0.25rem; font-size: 0.8rem; color: var(--text-muted);">
+            Trained and evaluated on the <a href="https://archive.ics.uci.edu/dataset/336/chronic+kidney+disease" target="_blank" style="color: var(--primary);">UCI Chronic Kidney Disease Dataset</a> using Scikit-Learn, XGBoost, and Imbalanced-Learn.
+        </p>
+    </footer>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>

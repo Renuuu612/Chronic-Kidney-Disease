@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>NephroScreen AI - Clinical Assessment Report #{{ patient_id }}</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #1e293b;
+            background: #fff;
+            padding: 30px;
+            max-width: 850px;
+            margin: 0 auto;
+            line-height: 1.5;
+        }
+        .header {
+            border-bottom: 2px solid #0284c7;
+            padding-bottom: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .logo-title h1 {
+            color: #0369a1;
+            font-size: 22px;
+            margin: 0;
+        }
+        .logo-title p {
+            color: #64748b;
+            font-size: 13px;
+            margin: 2px 0 0 0;
+        }
+        .report-meta {
+            text-align: right;
+            font-size: 12px;
+            color: #475569;
+        }
+        .banner {
+            margin: 20px 0;
+            padding: 16px;
+            border-radius: 8px;
+            background: {{ '#fee2e2' if result.is_ckd else '#dcfce7' }};
+            border: 2px solid {{ '#dc2626' if result.is_ckd else '#16a34a' }};
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .banner-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: {{ '#991b1b' if result.is_ckd else '#166534' }};
+        }
+        .prob-score {
+            font-size: 24px;
+            font-weight: 800;
+            color: {{ '#b91c1c' if result.is_ckd else '#15803d' }};
+        }
+        .section-title {
+            color: #0369a1;
+            font-size: 15px;
+            font-weight: bold;
+            border-bottom: 1px solid #e2e8f0;
+            padding-bottom: 5px;
+            margin-top: 20px;
+            margin-bottom: 10px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+            margin-bottom: 15px;
+        }
+        th, td {
+            border: 1px solid #cbd5e1;
+            padding: 6px 10px;
+            text-align: left;
+        }
+        th {
+            background: #f1f5f9;
+            color: #334155;
+        }
+        .disclaimer-box {
+            background: #fef3c7;
+            border-left: 4px solid #d97706;
+            color: #92400e;
+            padding: 10px 14px;
+            font-size: 11px;
+            margin-top: 25px;
+            border-radius: 4px;
+        }
+        .print-btn {
+            background: #0284c7;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            font-size: 13px;
+            cursor: pointer;
+            margin-bottom: 15px;
+        }
+        @media print {
+            .print-btn { display: none; }
+            body { padding: 0; }
+        }
+    </style>
+</head>
+<body>
+    <button class="print-btn" onclick="window.print()">Print / Save as PDF</button>
+
+    <div class="header">
+        <div class="logo-title">
+            <h1>NEPHROSCREEN AI CLINICAL REPORT</h1>
+            <p>Chronic Kidney Disease Risk Screening & Decision Support System</p>
+        </div>
+        <div class="report-meta">
+            <div><strong>Patient Reference:</strong> {{ patient_label }} (Ref #{{ patient_id }})</div>
+            <div><strong>Screening Pathway:</strong> {{ prediction_mode }}</div>
+            {% if original_diagnosis and original_diagnosis != 'N/A' and 'Not Applicable' not in original_diagnosis %}
+            <div><strong>UCI Benchmark Ground Truth:</strong> {{ original_diagnosis }}</div>
+            {% endif %}
+            <div><strong>Date / Time:</strong> {{ report_date }}</div>
+            <div><strong>Evaluated Model:</strong> {{ result.model_used }} Pipeline</div>
+        </div>
+    </div>
+
+    <!-- Diagnostic Assessment Result -->
+    <div class="banner">
+        <div>
+            <div style="font-size: 11px; text-transform: uppercase; font-weight: bold; color: #475569;">Diagnostic Outcome</div>
+            <div class="banner-title">{{ result.prediction }} &mdash; {{ result.risk_category }}</div>
+            <div style="font-size: 12px; color: #475569;">Stratified via StandardScaler + SMOTE Balanced Ensemble</div>
+        </div>
+        <div style="text-align: right;">
+            <div style="font-size: 11px; color: #475569;">Predicted Risk Probability</div>
+            <div class="prob-score">{{ "%.1f"|format(result.probability_ckd * 100) }}%</div>
+        </div>
+    </div>
+
+    <!-- Section 1: Engineered Risk Biomarkers -->
+    <div class="section-title">1. CLINICAL FEATURE ENGINEERING & COMPOSITE BIOMARKERS</div>
+    <table>
+        <tr>
+            <th>Engineered Risk Feature</th>
+            <th>Calculated Value</th>
+            <th>Clinical Interpretation</th>
+        </tr>
+        <tr>
+            <td><strong>Combined Risk Index</strong></td>
+            <td><strong>{{ result.features_engineered.combined_risk_index }} / 3</strong></td>
+            <td>Sum of Anemia, Hypertension, and Diabetes risk indicators</td>
+        </tr>
+        <tr>
+            <td><strong>Kidney Function Score (BUN/Cr)</strong></td>
+            <td><strong>{{ "%.2f"|format(result.features_engineered.kidney_function_score) }}</strong></td>
+            <td>Blood Urea / Serum Creatinine ratio (Normal physiological: 10 - 20)</td>
+        </tr>
+        <tr>
+            <td><strong>Blood Pressure Severity Tier</strong></td>
+            <td>Tier {{ result.features_engineered.bp_severity }} / 4</td>
+            <td>ACC/AHA Clinical Staging (0: Normal to 4: Hypertensive Crisis)</td>
+        </tr>
+        <tr>
+            <td><strong>Hemoglobin Status Tier</strong></td>
+            <td>Tier {{ result.features_engineered.hemoglobin_status }} / 4</td>
+            <td>WHO Anemia Severity Grading (0: Normal to 4: Critical Anemia)</td>
+        </tr>
+    </table>
+
+    <!-- Section 2: Patient Clinical Parameters -->
+    <div class="section-title">2. PATIENT PHYSIOLOGICAL & LABORATORY PARAMETERS</div>
+    <table>
+        <tr>
+            <th>Parameter</th>
+            <th>Patient Value</th>
+            <th>Reference Range</th>
+            <th>Parameter</th>
+            <th>Patient Value</th>
+            <th>Reference Range</th>
+        </tr>
+        <tr>
+            <td>Age</td>
+            <td>{{ patient.age }} yrs</td>
+            <td>Adulthood</td>
+            <td>Serum Creatinine (sc)</td>
+            <td><strong>{{ patient.sc }} mg/dL</strong></td>
+            <td>0.6 - 1.2 mg/dL</td>
+        </tr>
+        <tr>
+            <td>Blood Pressure (bp)</td>
+            <td>{{ patient.bp }} mmHg</td>
+            <td>&lt; 120 mmHg</td>
+            <td>Blood Urea (bu)</td>
+            <td><strong>{{ patient.bu }} mg/dL</strong></td>
+            <td>10 - 45 mg/dL</td>
+        </tr>
+        <tr>
+            <td>Specific Gravity (sg)</td>
+            <td>{{ patient.sg }}</td>
+            <td>1.015 - 1.025</td>
+            <td>Blood Glucose Random (bgr)</td>
+            <td>{{ patient.bgr }} mg/dL</td>
+            <td>70 - 140 mg/dL</td>
+        </tr>
+        <tr>
+            <td>Albuminuria (al)</td>
+            <td><strong>Tier {{ patient.al }}</strong></td>
+            <td>0 (Negative)</td>
+            <td>Hemoglobin (hemo)</td>
+            <td><strong>{{ patient.hemo }} g/dL</strong></td>
+            <td>12.0 - 17.5 g/dL</td>
+        </tr>
+        <tr>
+            <td>Urinary Sugar (su)</td>
+            <td>Tier {{ patient.su }}</td>
+            <td>0 (Negative)</td>
+            <td>Packed Cell Volume (pcv)</td>
+            <td>{{ patient.pcv }} %</td>
+            <td>38 - 50 %</td>
+        </tr>
+        <tr>
+            <td>Hypertension (htn)</td>
+            <td>{{ patient.htn|upper }}</td>
+            <td>No</td>
+            <td>Diabetes Mellitus (dm)</td>
+            <td>{{ patient.dm|upper }}</td>
+            <td>No</td>
+        </tr>
+        <tr>
+            <td>Red Blood Cells (rbc)</td>
+            <td>{{ patient.rbc }}</td>
+            <td>Normal</td>
+            <td>Pus Cells (pc)</td>
+            <td>{{ patient.pc }}</td>
+            <td>Normal</td>
+        </tr>
+        <tr>
+            <td>Appetite</td>
+            <td>{{ patient.appet|capitalize }}</td>
+            <td>Good</td>
+            <td>Pedal Edema (pe)</td>
+            <td>{{ patient.pe|upper }}</td>
+            <td>No</td>
+        </tr>
+    </table>
+
+    <!-- Section 3: Clinical Decision Support Recommendations -->
+    <div class="section-title">3. CLINICAL ACTION & MANAGEMENT RECOMMENDATIONS</div>
+    <div style="font-size: 12px; color: #334155;">
+        {% if result.is_ckd %}
+            <p><strong>ALERT: Patient presents an elevated risk profile for Chronic Kidney Disease.</strong></p>
+            <ul>
+                <li>Schedule immediate nephrology consultation for formal staging via 24-hr creatinine clearance or CKD-EPI eGFR calculation.</li>
+                <li>Evaluate renal parenchyma through bilateral kidney ultrasound.</li>
+                <li>Initiate renoprotective dietary modifications (controlled protein and sodium intake).</li>
+            </ul>
+        {% else %}
+            <p><strong>Patient screening suggests low immediate risk of Chronic Kidney Disease.</strong></p>
+            <ul>
+                <li>Maintain routine annual wellness laboratory monitoring.</li>
+                <li>Advise balanced hydration and cardiovascular lifestyle maintenance.</li>
+            </ul>
+        {% endif %}
+    </div>
+
+    <!-- Official Medical Disclaimer -->
+    <div class="disclaimer-box">
+        <strong>MEDICAL DISCLAIMER:</strong> This report is machine-generated as a clinical decision support and early risk stratification aid. It is NOT an automated medical diagnosis and must not be used as the sole basis for clinical treatment. Laboratory values and risk estimates must be confirmed by a licensed physician or nephrologist.
+    </div>
+
+    <div style="margin-top: 25px; text-align: center; font-size: 10px; color: #94a3b8;">
+        NephroScreen AI &bull; Trained on the UCI Chronic Kidney Disease Dataset &bull; Generated on {{ report_date }}
+    </div>
+</body>
+</html>
