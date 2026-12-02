@@ -27,6 +27,12 @@ from src.evaluate import (
 from src.preprocessing import NUMERICAL_COLS, CATEGORICAL_COLS
 
 app = Flask(__name__)
+@app.route('/robots.txt')
+def robots():
+    return """User-agent: *
+Allow: /
+""", 200, {'Content-Type': 'text/plain'}
+
 app.secret_key = 'nephroscreen-ai-clinical-secret-key-2026'
 
 # Load fitted model bundle and metrics at startup
